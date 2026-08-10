@@ -17,7 +17,12 @@ services:
 
   backend:
     build: ./backend
-    command: sh -c "python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+    # Seeding is --if-empty so a fresh clone comes up with a schedule to look
+    # at, while a restart leaves whatever the user has since entered alone.
+    command: >
+      sh -c "python manage.py migrate &&
+             python manage.py seed_demo --if-empty &&
+             python manage.py runserver 0.0.0.0:8000"
     environment:
       POSTGRES_DB: scheduling
       POSTGRES_USER: scheduling
@@ -36,6 +41,24 @@ services:
     depends_on:
       db:
         condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    environment:
+      # The browser makes these calls, not this container, so the URL has to be
+      # one the host can resolve — not http://backend:8000.
+      VITE_API_BASE_URL: http://localhost:8000
+      VITE_USE_POLLING: "true"
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      # Keeps the image's node_modules, which the bind mount above would
+      # otherwise hide behind the host's (possibly absent, possibly built for a
+      # different platform).
+      - /app/node_modules
+    depends_on:
+      - backend
 
 volumes:
   pgdata:

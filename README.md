@@ -9,57 +9,68 @@ building a shift schedule around them.
 - **Tests** — pytest + pytest-django
 - **Frontend** — React, TypeScript, Vite, Tailwind CSS
 
-## Running the backend
+## Quick start
 
-Requires Docker.
-
-```bash
-docker compose up
-```
-
-This starts PostgreSQL, applies migrations, and serves the API at `http://localhost:8000`. Verify
-with:
+Docker is the only prerequisite — no Python or Node needed on the host.
 
 ```bash
-curl http://localhost:8000/api/health/
-# {"status":"ok","database":"ok"}
+git clone https://github.com/AbigailXu/restaurant-staff-scheduling.git
+cd restaurant-staff-scheduling
+docker compose up --build
 ```
 
-Optionally load a small demo schedule — six staff and eleven shifts across three days, some left
-open:
+Then open **http://localhost:5173**.
 
-```bash
-docker compose exec backend python manage.py seed_demo
-```
+That brings up PostgreSQL, the API on `:8000`, and the UI on `:5173`, applies migrations, and loads
+a demo schedule — six staff and eleven shifts across three days, some left open — so there is
+something to look at immediately. Seeding only happens when the database is empty, so restarting
+never discards your own edits.
 
-## Running the frontend
+The first run builds two images and takes a few minutes. Afterwards `docker compose up` is enough.
 
-Requires Node 20.19 or newer. In a second terminal, with the backend still running:
-
-```bash
-cd frontend
-nvm use        # reads .nvmrc → Node 22; skip if your default is already 20.19+
-npm install    # first run only
-npm run dev
-```
-
-The UI is served at **http://localhost:5173** and expects the backend at `http://localhost:8000`.
-It has two pages, `/schedule` and `/staff`, reachable from the nav bar.
-
-If the backend is not up, the page loads but shows "Could not reach the server. Is the backend
-running?" rather than failing silently.
-
-See [frontend/README.md](frontend/README.md) for configuration and design notes.
+Source is mounted into both containers, so editing a file reloads the running app.
 
 ## Running the tests
 
 ```bash
-docker compose exec backend pytest   # 54 backend tests
-cd frontend && npm test              # 19 frontend tests
+docker compose exec backend pytest    # 54 backend tests
+docker compose exec frontend npm test # 23 frontend tests
 ```
 
 The backend's test database is created and torn down by pytest-django, so the stack must be running
 first.
+
+## Running the frontend outside Docker
+
+Optional — the container above is the supported path. If you would rather run Vite on the host, it
+needs Node 20.19 or newer:
+
+```bash
+cd frontend
+nvm use        # reads .nvmrc → Node 22; skip if your default is already 20.19+
+npm install
+npm run dev
+```
+
+Stop the `frontend` container first, or the two will fight over port 5173.
+
+The UI has two pages, `/schedule` and `/staff`, reachable from the nav bar. If the backend is not
+up, the page loads but shows "Could not reach the server. Is the backend running?" rather than
+failing silently.
+
+See [frontend/README.md](frontend/README.md) for configuration and design notes.
+
+## Useful commands
+
+```bash
+docker compose exec backend python manage.py seed_demo   # reset to the demo schedule
+docker compose down                                      # stop
+docker compose down -v                                   # stop and wipe the database
+docker compose build frontend                            # after changing package.json
+```
+
+`docker compose build frontend` is needed after a dependency change because `node_modules` lives in
+the image rather than the bind mount.
 
 ## API
 

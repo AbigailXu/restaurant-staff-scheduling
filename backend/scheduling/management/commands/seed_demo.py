@@ -39,8 +39,23 @@ SHIFTS = [
 class Command(BaseCommand):
     help = "Replace all staff and shifts with a small demo schedule."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--if-empty",
+            action="store_true",
+            help=(
+                "Do nothing if any staff or shifts already exist. Used on container "
+                "startup so a clean clone comes up with data, without wiping the "
+                "user's own edits on every restart."
+            ),
+        )
+
     @transaction.atomic
     def handle(self, *args, **options):
+        if options["if_empty"] and (StaffMember.objects.exists() or Shift.objects.exists()):
+            self.stdout.write("Data already present — leaving it alone.")
+            return
+
         # Shifts first: the staff FK is PROTECTed.
         Shift.objects.all().delete()
         StaffMember.objects.all().delete()

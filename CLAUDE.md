@@ -37,25 +37,29 @@ The frontend talks to the backend over a REST API; the API base URL is configura
 
 ## Commands
 
+`docker compose up` runs the whole system — db, API on :8000, UI on :5173 — and seeds a demo
+schedule when the database is empty. Everything else goes through the containers; dependencies live
+in the images, not on the host, so `pytest`, `manage.py`, and `npm` will not work from a bare shell
+in `backend/` or `frontend/`.
+
 ```bash
-docker compose up                                    # start db + API on :8000
-docker compose exec backend pytest                   # full suite (stack must be running)
-docker compose exec backend pytest -k double_booking # single test or pattern
+docker compose up                                     # whole stack
+docker compose exec backend pytest                    # full suite (stack must be running)
+docker compose exec backend pytest -k double_booking  # single test or pattern
 docker compose exec backend python manage.py makemigrations scheduling
 docker compose exec backend python manage.py seed_demo
+docker compose exec frontend npm test                 # vitest
+docker compose exec frontend npm test AssignControl   # single file or pattern
+docker compose exec frontend npm run lint             # eslint
+docker compose exec frontend npm run build            # typecheck + build
+docker compose build frontend                         # after changing package.json
 ```
 
-Run everything through the container — dependencies are installed in the image, not on the host, so
-`pytest` and `manage.py` will not work from a bare shell in `backend/`.
+`node_modules` lives in the image, not the bind mount, so a dependency change needs a rebuild of the
+frontend image — editing source does not.
 
-```bash
-cd frontend && npm run dev       # Vite on :5173
-npm test                         # vitest
-npm test -- AssignControl        # single file or pattern
-npm run lint && npm run build    # eslint, then typecheck + build
-```
-
-The frontend needs Node 20.19+ (`.nvmrc` pins 22; run `nvm use`). Vite is held at 7 and jsdom at 26
+Running Vite on the host instead needs Node 20.19+ (`.nvmrc` pins 22; run `nvm use`) and the
+`frontend` container stopped so they do not both claim :5173. Vite is held at 7 and jsdom at 26
 because their next majors require Node 22.12+ — don't bump them without checking that.
 
 ## Layout
