@@ -128,42 +128,6 @@ offending input:
 { "staff_id": ["Casey Cook is a cook, but this shift needs a server."] }
 ```
 
-## Approach
-
-**Assignment is its own operation, not a field edit.** Creating a shift always produces an *open*
-shift; `assigned_staff` is read-only on the shift serializer and only changes through
-`assign/` and `unassign/`. Filling a shift is a distinct action in the manager's head, and keeping
-it separate gives the eligibility rules one obvious home instead of scattering them through
-`PATCH` handling.
-
-**Two eligibility rules**, both enforced at the API and both surfaced as field-level errors:
-
-- *Role must match.* A cook cannot be assigned to a server shift. The UI reinforces this by only
-  offering eligible staff in the picker, so this error should be unreachable in normal use — it is
-  the backstop, and it is tested as one.
-- *No double-booking.* Nobody can hold two shifts covering the same time on a date. Back-to-back
-  shifts are fine: one ending exactly when the next starts is a handover, not a conflict. The check
-  excludes the shift being assigned, otherwise reassigning a shift to the person already working it
-  would collide with itself.
-
-Error messages name the specific conflict rather than restating the rule — the manager knows the
-rule, and needs to know what tripped it.
-
-**Validation placement.** User-facing validation lives in DRF serializers, which produce the
-per-field errors the UI renders inline. The one invariant that also has a database `CheckConstraint`
-is shift time ordering, so it holds however a row gets written. The role and double-booking rules
-are cross-row, so they are serializer-only.
-
-**Times are wall-clock, not timezone-aware.** A shift is stored as a date plus two `TimeField`s
-because a 5pm shift is 5pm at the restaurant regardless of DST. Modelling these as timezone-aware
-datetimes would be more general and, for this domain, mostly a source of off-by-one-hour bugs.
-
-**Deleting staff is protected; deleting a shift is not.** The shift FK uses `on_delete=PROTECT`, so
-removing someone still on the schedule returns `409` rather than silently leaving shifts uncovered.
-Deleting a *shift* is allowed even when filled — that is the manager saying the shift is not
-happening, which is a normal thing to do, and it leaves no hole behind. The UI asks for confirmation
-and names the assignee who would stop being scheduled.
-
 ## Assumptions
 
 - One staff member per shift. Assignment is a nullable FK on `Shift` rather than a join table; a
