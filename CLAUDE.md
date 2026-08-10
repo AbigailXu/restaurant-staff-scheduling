@@ -48,6 +48,16 @@ docker compose exec backend python manage.py seed_demo
 Run everything through the container — dependencies are installed in the image, not on the host, so
 `pytest` and `manage.py` will not work from a bare shell in `backend/`.
 
+```bash
+cd frontend && npm run dev       # Vite on :5173
+npm test                         # vitest
+npm test -- AssignControl        # single file or pattern
+npm run lint && npm run build    # eslint, then typecheck + build
+```
+
+The frontend needs Node 20.19+ (`.nvmrc` pins 22; run `nvm use`). Vite is held at 7 and jsdom at 26
+because their next majors require Node 22.12+ — don't bump them without checking that.
+
 ## Layout
 
 Two independent projects in one repo — `backend/` and `frontend/` — each with its own dependency manifest and tooling. Do not introduce a shared root-level build system or package manager that spans both.
