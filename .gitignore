@@ -216,3 +216,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local planning notes
+plan.md
+
+# Local editor / tooling state
+.claude/settings.local.json

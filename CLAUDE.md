@@ -21,6 +21,10 @@ This is enforced in two places, and both are required:
 
 The filtered dropdown means the API error should be unreachable through normal use; it exists as a backstop, not as a path the UI is expected to hit. Test it at the API level anyway.
 
+**Double-booking is rejected.** A staff member cannot hold two shifts that overlap in time on the same date. Back-to-back shifts — one ending exactly when the next starts — are fine. Reassigning a shift must not collide with itself.
+
+**Overnight shifts are unsupported.** A shift's end time must be strictly after its start time, so a shift cannot cross midnight. This is a deliberate simplification, not an oversight: it keeps the day/start/end model the UI is built around intact. Real closing shifts do run past midnight, so it belongs in the README as a known limitation.
+
 The UI is a single responsive web page (must work at mobile and desktop widths) covering: list all staff, add a staff member, create a shift, and assign a shift to a staff member.
 
 ## Stack
@@ -30,6 +34,19 @@ The UI is a single responsive web page (must work at mobile and desktop widths) 
 **Frontend** — React + TypeScript, built with Vite, styled with Tailwind CSS. Must start with an install + dev-server command; no manual setup steps beyond that.
 
 The frontend talks to the backend over a REST API; the API base URL is configuration, not a hardcoded string.
+
+## Commands
+
+```bash
+docker compose up                                    # start db + API on :8000
+docker compose exec backend pytest                   # full suite (stack must be running)
+docker compose exec backend pytest -k double_booking # single test or pattern
+docker compose exec backend python manage.py makemigrations scheduling
+docker compose exec backend python manage.py seed_demo
+```
+
+Run everything through the container — dependencies are installed in the image, not on the host, so
+`pytest` and `manage.py` will not work from a bare shell in `backend/`.
 
 ## Layout
 

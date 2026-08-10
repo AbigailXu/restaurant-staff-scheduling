@@ -1,0 +1,9 @@
+# Runtime and dev dependencies live in requirements.txt / requirements-dev.txt,
+# which is the convention Django's own tooling and deployment docs assume. This
+# file carries tool configuration only.
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+testpaths = ["scheduling/tests"]
+addopts = "-ra"
