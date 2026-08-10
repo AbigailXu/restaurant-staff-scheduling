@@ -15,6 +15,16 @@ def make_staff(name: str = "Sam Server", role: str = Role.SERVER, phone: str = "
     return StaffMember.objects.create(name=name, role=role, phone=phone)
 
 
+def _time(value: str) -> datetime.time:
+    """Parse "HH:MM" into a time.
+
+    Times are parsed rather than passed through as strings so tests exercise
+    the same types the database hands back — string comparison would silently
+    pass where time comparison is what production code actually does.
+    """
+    return datetime.datetime.strptime(value, "%H:%M").time()
+
+
 def make_shift(
     date: datetime.date = SHIFT_DATE,
     start_time: str = "17:00",
@@ -24,8 +34,8 @@ def make_shift(
 ):
     return Shift.objects.create(
         date=date,
-        start_time=start_time,
-        end_time=end_time,
+        start_time=_time(start_time),
+        end_time=_time(end_time),
         required_role=required_role,
         assigned_staff=assigned_staff,
     )

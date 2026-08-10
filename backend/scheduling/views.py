@@ -1,12 +1,12 @@
 from django.db import connection
 from django.db.models import ProtectedError
 from rest_framework import status, viewsets
-from rest_framework.decorators import api_view
+from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from .models import Role, Shift, StaffMember
-from .serializers import ShiftSerializer, StaffMemberSerializer
+from .serializers import ShiftAssignmentSerializer, ShiftSerializer, StaffMemberSerializer
 
 
 @api_view(["GET"])
@@ -96,6 +96,36 @@ class ShiftViewSet(viewsets.ModelViewSet):
             queryset = queryset.filter(assigned_staff__isnull=not _parse_bool(assigned))
 
         return queryset
+
+    @action(detail=True, methods=["post"])
+    def assign(self, request, pk=None):
+        """Assign a staff member to this shift.
+
+        A distinct endpoint rather than a PATCH of assigned_staff: filling a
+        shift is its own operation in the manager's head, and it gives the
+        eligibility rules one obvious home. Assigning an already-filled shift
+        replaces the assignee.
+        """
+        shift = self.get_object()
+        serializer = ShiftAssignmentSerializer(data=request.data, shift=shift)
+        serializer.is_valid(raise_exception=True)
+
+        shift.assigned_staff = serializer.validated_data["staff"]
+        shift.save(update_fields=["assigned_staff"])
+
+        return Response(ShiftSerializer(shift).data)
+
+    @action(detail=True, methods=["post"])
+    def unassign(self, request, pk=None):
+        """Return this shift to the open pool.
+
+        Idempotent — unassigning an already-open shift is not an error.
+        """
+        shift = self.get_object()
+        shift.assigned_staff = None
+        shift.save(update_fields=["assigned_staff"])
+
+        return Response(ShiftSerializer(shift).data)
 
 
 def _parse_bool(value: str) -> bool:

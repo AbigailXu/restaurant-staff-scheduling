@@ -40,3 +40,47 @@ class ShiftSerializer(serializers.ModelSerializer):
             )
 
         return attrs
+
+
+class ShiftAssignmentSerializer(serializers.Serializer):
+    """Validates assigning a staff member to a shift.
+
+    Both rules live here rather than on the model because both need the shift
+    and the candidate together, and both need to come back as field-level
+    errors the UI can render against the staff picker.
+    """
+
+    staff_id = serializers.PrimaryKeyRelatedField(
+        queryset=StaffMember.objects.all(),
+        source="staff",
+        error_messages={"does_not_exist": "No staff member with id {pk_value} exists."},
+    )
+
+    def __init__(self, *args, shift: Shift, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.shift = shift
+
+    def validate_staff_id(self, staff: StaffMember) -> StaffMember:
+        if staff.role != self.shift.required_role:
+            raise serializers.ValidationError(
+                f"{staff.name} is a {staff.get_role_display().lower()}, but this shift needs a "
+                f"{self.shift.get_required_role_display().lower()}."
+            )
+
+        if conflict := self._find_conflicting_shift(staff):
+            raise serializers.ValidationError(
+                f"{staff.name} is already working {conflict.start_time:%H:%M}–"
+                f"{conflict.end_time:%H:%M} on {conflict.date}."
+            )
+
+        return staff
+
+    def _find_conflicting_shift(self, staff: StaffMember) -> Shift | None:
+        """The staff member's first shift that day overlapping the one being assigned.
+
+        Excluding this shift matters for reassignment: without it, assigning a
+        shift to the person already working it would collide with itself.
+        """
+        same_day_shifts = staff.shifts.filter(date=self.shift.date).exclude(pk=self.shift.pk)
+
+        return next((other for other in same_day_shifts if self.shift.overlaps(other)), None)
