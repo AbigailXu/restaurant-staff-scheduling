@@ -3,12 +3,6 @@
 Restaurant staff scheduling system — a manager-facing tool for keeping a roster of staff and
 building a shift schedule around them.
 
-## Stack
-
-- **Backend** — Python, Django, Django REST Framework, PostgreSQL, running in Docker
-- **Tests** — pytest + pytest-django
-- **Frontend** — React, TypeScript, Vite, Tailwind CSS
-
 ## Quick start
 
 Docker is the only prerequisite — no Python or Node needed on the host.
@@ -27,6 +21,42 @@ something to look at immediately. Seeding only happens when the database is empt
 never discards your own edits.
 
 The first run builds two images and takes a few minutes. Afterwards `docker compose up` is enough.
+
+### A five-minute tour
+
+The demo data is arranged so the interesting rules are reachable without setting anything up. Its
+three days start on the day you first run the stack, so the dates you see will not match the ones
+quoted here.
+
+1. **Fill an open shift.** On **Schedule**, find a row marked *Open* and pick someone from the
+   dropdown. Only staff holding that shift's role are listed — a cook is never offered for a server
+   shift.
+2. **Try to double-book.** Create a shift that overlaps one someone already works, then assign them
+   to it. The API refuses and names the clash: *"Devi Patel is already working 11:00–17:00 on
+   2026-08-10."*
+3. **Try an overnight shift.** Create one from 9:00 PM to 1:00 AM. Rejected — shifts cannot cross
+   midnight, which is a deliberate limitation described [below](#known-limitations-and-tradeoffs).
+4. **Submit a bad staff member.** On **Staff**, add someone with a blank name and a phone of
+   `12345`. Each message appears against the input it belongs to, straight from the API.
+5. **Delete someone who is working.** Removing a staff member with shifts is refused with a `409`
+   and an explanation, rather than quietly leaving shifts uncovered.
+
+To poke at the API directly, see the [endpoint table](#api) below — or browse it in a browser at
+<http://localhost:8000/api/>, where DRF renders it.
+
+### Troubleshooting
+
+| Symptom | Cause |
+| --- | --- |
+| Port 5173 or 8000 already in use | Something else is bound to it — stop it, or stop a previously running `docker compose` |
+| UI says "Could not reach the server" | The backend container is not up; check `docker compose ps` |
+| Edits to source do not appear | Restart the affected container; Vite's dependency cache can go stale after a dependency change |
+
+## Stack
+
+- **Backend** — Python, Django, Django REST Framework, PostgreSQL, running in Docker
+- **Tests** — pytest + pytest-django
+- **Frontend** — React, TypeScript, Vite, Tailwind CSS
 
 Source is mounted into both containers, so editing a file reloads the running app.
 
