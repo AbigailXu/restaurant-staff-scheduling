@@ -25,6 +25,13 @@ curl http://localhost:8000/api/health/
 # {"status":"ok","database":"ok"}
 ```
 
+Optionally load a small demo schedule — six staff and eleven shifts across three days, some left
+open:
+
+```bash
+docker compose exec backend python manage.py seed_demo
+```
+
 ## Running the tests
 
 ```bash
@@ -35,25 +42,81 @@ The test database is created and torn down by pytest-django, so the stack must b
 
 ## API
 
-| Method | Path                | Purpose                                        |
-| ------ | ------------------- | ---------------------------------------------- |
-| GET    | `/api/health/`      | API and database liveness                      |
-| GET    | `/api/staff/`       | List staff, alphabetically; `?role=` to filter |
-| POST   | `/api/staff/`       | Add a staff member                             |
-| GET    | `/api/staff/{id}/`  | Retrieve a staff member                        |
-
-More endpoints are added as the shift scheduling features land.
+| Method | Path                          | Purpose                                                  |
+| ------ | ----------------------------- | -------------------------------------------------------- |
+| GET    | `/api/health/`                | API and database liveness                                 |
+| GET    | `/api/staff/`                 | List staff, alphabetically; `?role=` to filter            |
+| POST   | `/api/staff/`                 | Add a staff member                                        |
+| GET    | `/api/staff/{id}/`            | Retrieve a staff member                                   |
+| DELETE | `/api/staff/{id}/`            | Remove a staff member (409 if they still hold shifts)     |
+| GET    | `/api/shifts/`                | List shifts; `?date=`, `?role=`, `?assigned=true\|false`  |
+| POST   | `/api/shifts/`                | Create a shift (always open — assignment is separate)     |
+| PATCH  | `/api/shifts/{id}/`           | Edit a shift                                              |
+| POST   | `/api/shifts/{id}/assign/`    | Assign a staff member — body `{"staff_id": 1}`            |
+| POST   | `/api/shifts/{id}/unassign/`  | Return the shift to the open pool                         |
 
 Validation failures return `400` with per-field messages, so the UI can show them next to the
 offending input:
 
 ```json
-{ "phone": ["Enter a valid phone number, for example (306) 555-0142."] }
+{ "staff_id": ["Casey Cook is a cook, but this shift needs a server."] }
 ```
 
-## Configuration
+## Approach
 
-The backend reads all environment-specific values from environment variables, set in
-`docker-compose.yml` for local development: database connection (`POSTGRES_*`), `DJANGO_DEBUG`,
-`DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, and `CORS_ALLOWED_ORIGINS`. The committed defaults are
-development-only.
+**Assignment is its own operation, not a field edit.** Creating a shift always produces an *open*
+shift; `assigned_staff` is read-only on the shift serializer and only changes through
+`assign/` and `unassign/`. Filling a shift is a distinct action in the manager's head, and keeping
+it separate gives the eligibility rules one obvious home instead of scattering them through
+`PATCH` handling.
+
+**Two eligibility rules**, both enforced at the API and both surfaced as field-level errors:
+
+- *Role must match.* A cook cannot be assigned to a server shift. The UI reinforces this by only
+  offering eligible staff in the picker, so this error should be unreachable in normal use — it is
+  the backstop, and it is tested as one.
+- *No double-booking.* Nobody can hold two shifts covering the same time on a date. Back-to-back
+  shifts are fine: one ending exactly when the next starts is a handover, not a conflict. The check
+  excludes the shift being assigned, otherwise reassigning a shift to the person already working it
+  would collide with itself.
+
+Error messages name the specific conflict rather than restating the rule — the manager knows the
+rule, and needs to know what tripped it.
+
+**Validation placement.** User-facing validation lives in DRF serializers, which produce the
+per-field errors the UI renders inline. The one invariant that also has a database `CheckConstraint`
+is shift time ordering, so it holds however a row gets written. The role and double-booking rules
+are cross-row, so they are serializer-only.
+
+**Times are wall-clock, not timezone-aware.** A shift is stored as a date plus two `TimeField`s
+because a 5pm shift is 5pm at the restaurant regardless of DST. Modelling these as timezone-aware
+datetimes would be more general and, for this domain, mostly a source of off-by-one-hour bugs.
+
+**Deleting staff is protected.** The shift FK uses `on_delete=PROTECT`, so removing someone who is
+still on the schedule returns `409` rather than silently leaving shifts uncovered.
+
+## Assumptions
+
+- One staff member per shift. Assignment is a nullable FK on `Shift` rather than a join table; a
+  join table would buy multi-staff shifts and assignment history, neither of which is in scope.
+- A staff member has exactly one role. Real staff often cross-train, which would make this a
+  many-to-many and would soften the role-match rule into a preference.
+- Roles are a fixed set (server, cook, manager) rather than manager-editable data.
+- No authentication — the API is open and the manager is implicit.
+
+## Known limitations and tradeoffs
+
+- **Overnight shifts are not supported.** `end_time` must be strictly after `start_time`, so a
+  9pm–1am closing shift cannot be entered. Real restaurants close after midnight, so this is the
+  first thing I would fix: either store `start`/`end` as datetimes, or keep the date anchor and
+  allow `end < start` to mean "next day", which then has to be threaded through the overlap check.
+- **The role-match rule has no override.** When someone calls in sick, a manager may genuinely want
+  a cook covering a server shift. A "cover shift" escape hatch — allowed, but flagged in the UI —
+  would be the realistic next iteration. Rejecting outright is the stricter, simpler starting point.
+- **No pagination.** Fine at one restaurant's scale; the list endpoints would need it before this
+  saw a real roster over a long date range.
+- **Editing an assigned shift refuses rather than resolves.** If a time or role change would strand
+  the assignee, the edit is rejected and the manager must unassign first. Silently unassigning
+  someone as a side effect of a time change seemed the worse surprise, but a UI that offered to do
+  it in one step would be friendlier than an error.
+- **Deleting a shift is allowed unconditionally**, including a filled one.

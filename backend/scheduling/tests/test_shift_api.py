@@ -138,6 +138,55 @@ def test_rejects_a_partial_update_that_would_invert_the_times(api_client):
     assert "end_time" in response.json()
 
 
+class TestEditingAnAssignedShift:
+    """An edit can invalidate an assignment that was valid when it was made."""
+
+    def test_rejects_a_role_change_that_strands_the_assignee(self, api_client):
+        server = make_staff(name="Sam Server", role=Role.SERVER)
+        shift = make_shift(required_role=Role.SERVER, assigned_staff=server)
+
+        response = api_client.patch(
+            reverse("shift-detail", args=[shift.pk]), {"required_role": Role.COOK}, format="json"
+        )
+
+        assert response.status_code == 400
+        assert "Unassign them" in str(response.json())
+
+        shift.refresh_from_db()
+        assert shift.required_role == Role.SERVER
+
+    def test_rejects_a_time_change_that_double_books_the_assignee(self, api_client):
+        server = make_staff(name="Sam Server", role=Role.SERVER)
+        make_shift(start_time="09:00", end_time="15:00", assigned_staff=server)
+        shift = make_shift(start_time="17:00", end_time="22:00", assigned_staff=server)
+
+        response = api_client.patch(
+            reverse("shift-detail", args=[shift.pk]), {"start_time": "14:00"}, format="json"
+        )
+
+        assert response.status_code == 400
+        assert "already working" in str(response.json())
+
+    def test_allows_an_edit_that_keeps_the_assignee_eligible(self, api_client):
+        server = make_staff(role=Role.SERVER)
+        shift = make_shift(start_time="17:00", end_time="22:00", assigned_staff=server)
+
+        response = api_client.patch(
+            reverse("shift-detail", args=[shift.pk]), {"end_time": "23:00"}, format="json"
+        )
+
+        assert response.status_code == 200
+
+    def test_allows_the_same_edit_on_an_open_shift(self, api_client):
+        shift = make_shift(required_role=Role.SERVER)
+
+        response = api_client.patch(
+            reverse("shift-detail", args=[shift.pk]), {"required_role": Role.COOK}, format="json"
+        )
+
+        assert response.status_code == 200
+
+
 def test_rejects_a_missing_required_field(api_client):
     response = api_client.post(LIST_URL, {"date": "2026-03-14"}, format="json")
 

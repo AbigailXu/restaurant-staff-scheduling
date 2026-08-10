@@ -3,6 +3,37 @@ from rest_framework import serializers
 from .models import Shift, StaffMember
 
 
+def describe_eligibility_conflict(shift: Shift, staff: StaffMember) -> str | None:
+    """Explain why `staff` cannot work `shift`, or return None if they can.
+
+    Shared by assignment and by shift edits: changing a shift's required role or
+    its hours can strand an existing assignee just as surely as a bad assignment
+    can create one. Both callers need the same two rules applied to the same
+    pair, so they live here rather than in either serializer.
+
+    Messages name the specific conflict rather than restating the rule — the
+    manager knows the rule and needs to know what tripped it.
+    """
+    if staff.role != shift.required_role:
+        return (
+            f"{staff.name} is a {staff.get_role_display().lower()}, but this shift needs a "
+            f"{shift.get_required_role_display().lower()}."
+        )
+
+    # Excluding this shift matters for reassignment and for edits: without it, a
+    # shift would collide with its own saved row.
+    same_day_shifts = staff.shifts.filter(date=shift.date).exclude(pk=shift.pk)
+    conflict = next((other for other in same_day_shifts if shift.overlaps(other)), None)
+
+    if conflict is not None:
+        return (
+            f"{staff.name} is already working {conflict.start_time:%H:%M}–"
+            f"{conflict.end_time:%H:%M} on {conflict.date}."
+        )
+
+    return None
+
+
 class StaffMemberSerializer(serializers.ModelSerializer):
     class Meta:
         model = StaffMember
@@ -25,30 +56,46 @@ class ShiftSerializer(serializers.ModelSerializer):
         fields = ["id", "date", "start_time", "end_time", "required_role", "assigned_staff"]
 
     def validate(self, attrs):
-        # Fall back to the existing values so partial updates are checked
-        # against the resulting shift, not just the fields that were sent.
-        start_time = attrs.get("start_time", getattr(self.instance, "start_time", None))
-        end_time = attrs.get("end_time", getattr(self.instance, "end_time", None))
+        shift = self._prospective_shift(attrs)
 
-        if start_time is not None and end_time is not None and end_time <= start_time:
+        if shift.end_time <= shift.start_time:
             raise serializers.ValidationError(
-                {
-                    "end_time": [
-                        "A shift must end after it starts. Shifts cannot run past midnight."
-                    ]
-                }
+                {"end_time": ["A shift must end after it starts. Shifts cannot run past midnight."]}
             )
+
+        # An edit can invalidate an assignment that was fine when it was made.
+        # Refuse rather than silently unassigning: dropping someone off the
+        # schedule as a side effect of a time change would be a nasty surprise.
+        if self.instance is not None and self.instance.assigned_staff is not None:
+            conflict = describe_eligibility_conflict(shift, self.instance.assigned_staff)
+            if conflict is not None:
+                raise serializers.ValidationError(
+                    [f"{conflict} Unassign them before making this change."]
+                )
 
         return attrs
 
+    def _prospective_shift(self, attrs) -> Shift:
+        """The shift as it would be after this request.
+
+        Built so partial updates are validated against the resulting shift
+        rather than only the fields that were sent.
+        """
+
+        def resolve(field):
+            return attrs.get(field, getattr(self.instance, field, None))
+
+        return Shift(
+            pk=getattr(self.instance, "pk", None),
+            date=resolve("date"),
+            start_time=resolve("start_time"),
+            end_time=resolve("end_time"),
+            required_role=resolve("required_role"),
+        )
+
 
 class ShiftAssignmentSerializer(serializers.Serializer):
-    """Validates assigning a staff member to a shift.
-
-    Both rules live here rather than on the model because both need the shift
-    and the candidate together, and both need to come back as field-level
-    errors the UI can render against the staff picker.
-    """
+    """Validates assigning a staff member to a shift."""
 
     staff_id = serializers.PrimaryKeyRelatedField(
         queryset=StaffMember.objects.all(),
@@ -61,26 +108,9 @@ class ShiftAssignmentSerializer(serializers.Serializer):
         self.shift = shift
 
     def validate_staff_id(self, staff: StaffMember) -> StaffMember:
-        if staff.role != self.shift.required_role:
-            raise serializers.ValidationError(
-                f"{staff.name} is a {staff.get_role_display().lower()}, but this shift needs a "
-                f"{self.shift.get_required_role_display().lower()}."
-            )
+        conflict = describe_eligibility_conflict(self.shift, staff)
 
-        if conflict := self._find_conflicting_shift(staff):
-            raise serializers.ValidationError(
-                f"{staff.name} is already working {conflict.start_time:%H:%M}–"
-                f"{conflict.end_time:%H:%M} on {conflict.date}."
-            )
+        if conflict is not None:
+            raise serializers.ValidationError(conflict)
 
         return staff
-
-    def _find_conflicting_shift(self, staff: StaffMember) -> Shift | None:
-        """The staff member's first shift that day overlapping the one being assigned.
-
-        Excluding this shift matters for reassignment: without it, assigning a
-        shift to the person already working it would collide with itself.
-        """
-        same_day_shifts = staff.shifts.filter(date=self.shift.date).exclude(pk=self.shift.pk)
-
-        return next((other for other in same_day_shifts if self.shift.overlaps(other)), None)
