@@ -35,6 +35,19 @@ The UI is a single responsive web page (must work at mobile and desktop widths) 
 
 The frontend talks to the backend over a REST API; the API base URL is configuration, not a hardcoded string.
 
+## Commands
+
+```bash
+docker compose up                                    # start db + API on :8000
+docker compose exec backend pytest                   # full suite (stack must be running)
+docker compose exec backend pytest -k double_booking # single test or pattern
+docker compose exec backend python manage.py makemigrations scheduling
+docker compose exec backend python manage.py seed_demo
+```
+
+Run everything through the container — dependencies are installed in the image, not on the host, so
+`pytest` and `manage.py` will not work from a bare shell in `backend/`.
+
 ## Layout
 
 Two independent projects in one repo — `backend/` and `frontend/` — each with its own dependency manifest and tooling. Do not introduce a shared root-level build system or package manager that spans both.
