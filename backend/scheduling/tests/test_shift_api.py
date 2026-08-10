@@ -197,7 +197,7 @@ class TestEditingAnAssignedShift:
         )
 
         assert response.status_code == 400
-        assert "Unassign them" in str(response.json())
+        assert "Unassign them" in response.json()["non_field_errors"][0]
 
         shift.refresh_from_db()
         assert shift.required_role == Role.SERVER
@@ -212,7 +212,7 @@ class TestEditingAnAssignedShift:
         )
 
         assert response.status_code == 400
-        assert "already working" in str(response.json())
+        assert "already working" in response.json()["non_field_errors"][0]
 
     def test_allows_an_edit_that_keeps_the_assignee_eligible(self, api_client):
         server = make_staff(role=Role.SERVER)

@@ -66,13 +66,8 @@ Source is mounted into both containers, so editing a file reloads the running ap
 ## Running the tests
 
 ```bash
-<<<<<<< HEAD
-docker compose exec backend pytest    # 54 backend tests
-docker compose exec frontend npm test # 23 frontend tests
-=======
-docker compose exec backend pytest   # 58 backend tests
-cd frontend && npm test              # 29 frontend tests
->>>>>>> main
+docker compose exec backend pytest
+docker compose exec frontend npm test
 ```
 
 The backend's test database is created and torn down by pytest-django, so the stack must be running

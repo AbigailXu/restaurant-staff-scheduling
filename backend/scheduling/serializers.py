@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 from rest_framework import serializers
 
 from .models import Shift, StaffMember
@@ -55,7 +57,7 @@ class ShiftSerializer(serializers.ModelSerializer):
         model = Shift
         fields = ["id", "date", "start_time", "end_time", "required_role", "assigned_staff"]
 
-    def validate(self, attrs):
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         shift = self._prospective_shift(attrs)
 
         if shift.end_time <= shift.start_time:
@@ -70,23 +72,29 @@ class ShiftSerializer(serializers.ModelSerializer):
             conflict = describe_eligibility_conflict(shift, self.instance.assigned_staff)
             if conflict is not None:
                 raise serializers.ValidationError(
-                    [f"{conflict} Unassign them before making this change."]
+                    {
+                        "non_field_errors": [
+                            f"{conflict} Unassign them before making this change."
+                        ]
+                    }
                 )
 
         return attrs
 
-    def _prospective_shift(self, attrs) -> Shift:
+    def _prospective_shift(self, attrs: dict[str, Any]) -> Shift:
         """The shift as it would be after this request.
 
         Built so partial updates are validated against the resulting shift
         rather than only the fields that were sent.
         """
 
-        def resolve(field):
-            return attrs.get(field, getattr(self.instance, field, None))
+        instance = cast(Shift | None, self.instance)
+
+        def resolve(field: str) -> Any:
+            return attrs.get(field, getattr(instance, field, None))
 
         return Shift(
-            pk=getattr(self.instance, "pk", None),
+            pk=getattr(instance, "pk", None),
             date=resolve("date"),
             start_time=resolve("start_time"),
             end_time=resolve("end_time"),
@@ -98,7 +106,7 @@ class ShiftAssignmentSerializer(serializers.Serializer):
     """Validates assigning a staff member to a shift."""
 
     staff_id = serializers.PrimaryKeyRelatedField(
-        queryset=StaffMember.objects.all(),
+        queryset=StaffMember.objects.select_for_update(),
         source="staff",
         error_messages={"does_not_exist": "No staff member with id {pk_value} exists."},
     )

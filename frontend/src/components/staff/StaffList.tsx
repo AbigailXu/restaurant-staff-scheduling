@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import { ApiError } from '../../api/client'
 import { staffApi } from '../../api/scheduling'
 import type { StaffMember } from '../../api/types'
+import { asErrorMessage, useMutation } from '../../hooks/useMutation'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
 import { RoleBadge } from '../ui/RoleBadge'
@@ -13,23 +13,17 @@ interface StaffListProps {
 }
 
 export function StaffList({ staff, onChanged }: StaffListProps) {
-  const [error, setError] = useState<string | null>(null)
   const [removingId, setRemovingId] = useState<number | null>(null)
+  const { error, run } = useMutation(asErrorMessage)
 
   async function handleRemove(member: StaffMember) {
     setRemovingId(member.id)
-    setError(null)
 
-    try {
+    await run(async () => {
       await staffApi.remove(member.id)
       await onChanged()
-    } catch (caught) {
-      // The backend refuses to delete anyone still holding shifts (409) — its
-      // message already says what to do about it.
-      setError(caught instanceof ApiError ? caught.message : 'Something went wrong.')
-    } finally {
-      setRemovingId(null)
-    }
+    })
+    setRemovingId(null)
   }
 
   if (staff.length === 0) {
