@@ -5,14 +5,14 @@ building a shift schedule around them.
 
 ## Quick start
 
-Docker is the only prerequisite — no Python or Node needed on the host.
+Prerequisite: [docker](https://docs.docker.com/desktop/setup/install/mac-install/)
 
 ```bash
 git clone https://github.com/AbigailXu/restaurant-staff-scheduling.git
 cd restaurant-staff-scheduling
 docker compose up --build
 ```
-<img width="1430" height="747" alt="Screenshot 2026-08-10 at 4 01 20 AM" src="https://github.com/user-attachments/assets/36876544-6a83-4896-9e56-42da5d32e6b0" />
+
 
 Then open **http://localhost:5173**.
 
@@ -22,6 +22,8 @@ something to look at immediately. Seeding only happens when the database is empt
 never discards your own edits.
 
 The first run builds two images and takes a few minutes. Afterwards `docker compose up` is enough.
+
+<img width="1430" height="747" alt="Screenshot 2026-08-10 at 4 01 20 AM" src="https://github.com/user-attachments/assets/36876544-6a83-4896-9e56-42da5d32e6b0" />
 
 ### A five-minute tour
 
