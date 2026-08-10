@@ -29,14 +29,27 @@ npm run lint
 
 ```
 src/
+  App.tsx       layout, data loading, routes
   api/          client.ts (fetch wrapper + ApiError), scheduling.ts (endpoints), types.ts
+  pages/        SchedulePage (/schedule), StaffPage (/staff)
   components/
+    NavBar      the two top-level links
     shifts/     ShiftList, CreateShiftForm, AssignControl
     staff/      StaffList, AddStaffForm
     ui/         Field, Button, Alert, Panel, RoleBadge
   hooks/        useResource — load a collection, reload after mutations
   utils/        format.ts — date/time display, grouping
 ```
+
+## Routing
+
+Two routes, `/schedule` and `/staff`, with anything else redirecting to `/schedule` — the schedule
+is what a manager opens the app to look at. Real routes rather than tab state, so each page is
+linkable and the browser's back button behaves.
+
+Both collections load in `App`, above the routes, rather than per page. The schedule needs the
+roster for its assign picker, so a page-level load would fetch staff twice; hoisting them also means
+switching pages does not refetch what is already on hand.
 
 ## Notes on the approach
 
@@ -76,3 +89,6 @@ meridian.
   them outright.
 - **Errors clear only on the next attempt**, so a stale message stays visible until the form is
   resubmitted.
+- **Deep links need a server-side fallback in production.** `npm run dev` serves `index.html` for
+  unknown paths, so `/staff` loads directly; a static host would need the same rewrite rule or that
+  URL 404s on refresh. Not an issue for local review.
