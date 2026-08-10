@@ -12,6 +12,7 @@ git clone https://github.com/AbigailXu/restaurant-staff-scheduling.git
 cd restaurant-staff-scheduling
 docker compose up --build
 ```
+<img width="1430" height="747" alt="Screenshot 2026-08-10 at 4 01 20 AM" src="https://github.com/user-attachments/assets/36876544-6a83-4896-9e56-42da5d32e6b0" />
 
 Then open **http://localhost:5173**.
 
