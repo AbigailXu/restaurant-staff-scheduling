@@ -5,13 +5,16 @@ React + TypeScript + Vite, styled with Tailwind CSS. Talks to the scheduling API
 
 ## Running
 
-Requires Node 20.19+ (a `.nvmrc` pins 22; `nvm use` picks it up). The backend needs to be running —
-see the root README.
+Requires Node 20.19 or newer. The backend needs to be running — see the root README.
 
 ```bash
-npm install
-npm run dev        # http://localhost:5173
+nvm use        # reads .nvmrc → Node 22; skip if your default is already 20.19+
+npm install    # first run only
+npm run dev    # http://localhost:5173
 ```
+
+On an older Node, Vite fails with a syntax error rather than a version message — `nvm use` first if
+you hit that.
 
 The API base URL defaults to `http://localhost:8000`. To point elsewhere, copy `.env.example` to
 `.env` and set `VITE_API_BASE_URL`.

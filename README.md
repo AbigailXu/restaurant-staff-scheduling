@@ -34,16 +34,21 @@ docker compose exec backend python manage.py seed_demo
 
 ## Running the frontend
 
-Requires Node 20.19+ (a `.nvmrc` pins 22).
+Requires Node 20.19 or newer. In a second terminal, with the backend still running:
 
 ```bash
 cd frontend
-npm install
+nvm use        # reads .nvmrc → Node 22; skip if your default is already 20.19+
+npm install    # first run only
 npm run dev
 ```
 
-The UI is served at `http://localhost:5173` and expects the backend at `http://localhost:8000`. See
-[frontend/README.md](frontend/README.md) for configuration and design notes.
+The UI is served at **http://localhost:5173** and expects the backend at `http://localhost:8000`.
+
+If the backend is not up, the page loads but shows "Could not reach the server. Is the backend
+running?" rather than failing silently.
+
+See [frontend/README.md](frontend/README.md) for configuration and design notes.
 
 ## Running the tests
 
