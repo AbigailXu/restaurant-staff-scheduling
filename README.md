@@ -35,11 +35,21 @@ The test database is created and torn down by pytest-django, so the stack must b
 
 ## API
 
-| Method | Path                | Purpose                    |
-| ------ | ------------------- | -------------------------- |
-| GET    | `/api/health/`      | API and database liveness  |
+| Method | Path                | Purpose                                        |
+| ------ | ------------------- | ---------------------------------------------- |
+| GET    | `/api/health/`      | API and database liveness                      |
+| GET    | `/api/staff/`       | List staff, alphabetically; `?role=` to filter |
+| POST   | `/api/staff/`       | Add a staff member                             |
+| GET    | `/api/staff/{id}/`  | Retrieve a staff member                        |
 
-More endpoints are added as the staff and shift features land.
+More endpoints are added as the shift scheduling features land.
+
+Validation failures return `400` with per-field messages, so the UI can show them next to the
+offending input:
+
+```json
+{ "phone": ["Enter a valid phone number, for example (306) 555-0142."] }
+```
 
 ## Configuration
 

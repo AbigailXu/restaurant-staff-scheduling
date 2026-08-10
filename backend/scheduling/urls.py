@@ -1,7 +1,12 @@
-from django.urls import path
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
 from . import views
 
+router = DefaultRouter()
+router.register("staff", views.StaffMemberViewSet, basename="staff")
+
 urlpatterns = [
     path("health/", views.health, name="health"),
+    path("", include(router.urls)),
 ]
