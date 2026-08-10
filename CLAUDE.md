@@ -23,6 +23,8 @@ The filtered dropdown means the API error should be unreachable through normal u
 
 **Double-booking is rejected.** A staff member cannot hold two shifts that overlap in time on the same date. Back-to-back shifts — one ending exactly when the next starts — are fine. Reassigning a shift must not collide with itself.
 
+**Deleting a shift is allowed even when filled**, unlike deleting staff, which is refused while they hold shifts. Removing a person leaves the schedule with silent holes; removing a shift is the manager saying it is not happening. The UI confirms first and names the assignee.
+
 **Overnight shifts are unsupported.** A shift's end time must be strictly after its start time, so a shift cannot cross midnight. This is a deliberate simplification, not an oversight: it keeps the day/start/end model the UI is built around intact. Real closing shifts do run past midnight, so it belongs in the README as a known limitation.
 
 The UI is responsive (must work at mobile and desktop widths) and split across two routes reached from a nav bar: `/schedule` (list shifts grouped by day, create a shift, assign or unassign one) and `/staff` (list staff, add one, remove one). Anything else redirects to `/schedule`.

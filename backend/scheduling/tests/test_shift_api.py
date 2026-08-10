@@ -138,6 +138,53 @@ def test_rejects_a_partial_update_that_would_invert_the_times(api_client):
     assert "end_time" in response.json()
 
 
+class TestDeletingAShift:
+    """Cancelling a shift is deliberate, so it is allowed even when filled.
+
+    This is the opposite of deleting staff, which is refused while they hold
+    shifts: removing a person leaves the schedule with silent holes, whereas
+    removing a shift is the manager saying that shift is not happening.
+    """
+
+    def test_deletes_an_open_shift(self, api_client):
+        shift = make_shift()
+
+        response = api_client.delete(reverse("shift-detail", args=[shift.pk]))
+
+        assert response.status_code == 204
+        assert Shift.objects.count() == 0
+
+    def test_deletes_a_filled_shift_without_removing_the_staff_member(self, api_client):
+        server = make_staff(role=Role.SERVER)
+        shift = make_shift(required_role=Role.SERVER, assigned_staff=server)
+
+        response = api_client.delete(reverse("shift-detail", args=[shift.pk]))
+
+        assert response.status_code == 204
+        assert Shift.objects.count() == 0
+        # The staff member outlives the shift they were working.
+        server.refresh_from_db()
+        assert server.pk is not None
+
+    def test_frees_the_assignee_to_work_that_time_again(self, api_client):
+        """Deleting a shift must release its hold on the double-booking check."""
+        server = make_staff(role=Role.SERVER)
+        booked = make_shift(start_time="17:00", end_time="22:00", assigned_staff=server)
+        replacement = make_shift(start_time="17:00", end_time="22:00")
+
+        api_client.delete(reverse("shift-detail", args=[booked.pk]))
+        response = api_client.post(
+            reverse("shift-assign", args=[replacement.pk]), {"staff_id": server.pk}, format="json"
+        )
+
+        assert response.status_code == 200
+
+    def test_returns_404_for_a_shift_that_does_not_exist(self, api_client):
+        response = api_client.delete(reverse("shift-detail", args=[9999]))
+
+        assert response.status_code == 404
+
+
 class TestEditingAnAssignedShift:
     """An edit can invalidate an assignment that was valid when it was made."""
 
