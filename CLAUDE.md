@@ -25,7 +25,7 @@ The filtered dropdown means the API error should be unreachable through normal u
 
 **Overnight shifts are unsupported.** A shift's end time must be strictly after its start time, so a shift cannot cross midnight. This is a deliberate simplification, not an oversight: it keeps the day/start/end model the UI is built around intact. Real closing shifts do run past midnight, so it belongs in the README as a known limitation.
 
-The UI is a single responsive web page (must work at mobile and desktop widths) covering: list all staff, add a staff member, create a shift, and assign a shift to a staff member.
+The UI is responsive (must work at mobile and desktop widths) and split across two routes reached from a nav bar: `/schedule` (list shifts grouped by day, create a shift, assign or unassign one) and `/staff` (list staff, add one, remove one). Anything else redirects to `/schedule`.
 
 ## Stack
 

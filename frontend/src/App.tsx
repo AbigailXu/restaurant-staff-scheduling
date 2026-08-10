@@ -1,19 +1,21 @@
 import { useCallback } from 'react'
+import { Navigate, Route, Routes } from 'react-router-dom'
 
 import { shiftsApi, staffApi } from './api/scheduling'
 import type { Shift, StaffMember } from './api/types'
-import { AddStaffForm } from './components/staff/AddStaffForm'
-import { StaffList } from './components/staff/StaffList'
-import { CreateShiftForm } from './components/shifts/CreateShiftForm'
-import { ShiftList } from './components/shifts/ShiftList'
+import { NavBar } from './components/NavBar'
 import { Alert } from './components/ui/Alert'
-import { Panel } from './components/ui/Panel'
 import { useResource } from './hooks/useResource'
+import { SchedulePage } from './pages/SchedulePage'
+import { StaffPage } from './pages/StaffPage'
 
 const NO_STAFF: StaffMember[] = []
 const NO_SHIFTS: Shift[] = []
 
 export function App() {
+  // Both collections load here rather than per page: the schedule needs the
+  // roster for its assign picker, and holding them at the top means switching
+  // pages does not refetch what is already on hand.
   const staff = useResource(staffApi.list, NO_STAFF)
   const shifts = useResource(shiftsApi.list, NO_SHIFTS)
   const { reload: reloadStaff } = staff
@@ -33,9 +35,13 @@ export function App() {
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-4 sm:px-6">
-          <h1 className="text-xl font-semibold text-slate-900">Staff scheduling</h1>
-          <p className="text-sm text-slate-500">Manage your roster and fill the week's shifts.</p>
+        <div className="mx-auto flex max-w-5xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <div>
+            <h1 className="text-xl font-semibold text-slate-900">Staff scheduling</h1>
+            <p className="text-sm text-slate-500">Manage your roster and fill the week's shifts.</p>
+          </div>
+
+          <NavBar />
         </div>
       </header>
 
@@ -46,32 +52,18 @@ export function App() {
         {isLoading ? (
           <p className="text-sm text-slate-500">Loading…</p>
         ) : (
-          <>
-            <Panel
-              title="Schedule"
-              description="Shifts are created open, then assigned. Only staff with the required role can be picked."
-            >
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-                <ShiftList shifts={shifts.data} staff={staff.data} onChanged={reloadAll} />
+          <Routes>
+            <Route
+              path="/schedule"
+              element={
+                <SchedulePage shifts={shifts.data} staff={staff.data} onChanged={reloadAll} />
+              }
+            />
+            <Route path="/staff" element={<StaffPage staff={staff.data} onChanged={reloadAll} />} />
 
-                <div className="lg:order-last lg:border-l lg:border-slate-200 lg:pl-6">
-                  <h3 className="mb-3 text-sm font-semibold text-slate-500">Add a shift</h3>
-                  <CreateShiftForm onCreated={reloadAll} />
-                </div>
-              </div>
-            </Panel>
-
-            <Panel title="Staff" description="Everyone who can be scheduled.">
-              <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-                <StaffList staff={staff.data} onChanged={reloadAll} />
-
-                <div className="lg:order-last lg:border-l lg:border-slate-200 lg:pl-6">
-                  <h3 className="mb-3 text-sm font-semibold text-slate-500">Add a staff member</h3>
-                  <AddStaffForm onAdded={reloadAll} />
-                </div>
-              </div>
-            </Panel>
-          </>
+            {/* The schedule is what a manager opens the app to look at. */}
+            <Route path="*" element={<Navigate to="/schedule" replace />} />
+          </Routes>
         )}
       </main>
     </div>

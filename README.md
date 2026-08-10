@@ -44,6 +44,7 @@ npm run dev
 ```
 
 The UI is served at **http://localhost:5173** and expects the backend at `http://localhost:8000`.
+It has two pages, `/schedule` and `/staff`, reachable from the nav bar.
 
 If the backend is not up, the page loads but shows "Could not reach the server. Is the backend
 running?" rather than failing silently.
