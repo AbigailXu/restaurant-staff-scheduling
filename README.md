@@ -3,63 +3,109 @@
 Restaurant staff scheduling system — a manager-facing tool for keeping a roster of staff and
 building a shift schedule around them.
 
+## Quick start
+
+Docker is the only prerequisite — no Python or Node needed on the host.
+
+```bash
+git clone https://github.com/AbigailXu/restaurant-staff-scheduling.git
+cd restaurant-staff-scheduling
+docker compose up --build
+```
+
+Then open **http://localhost:5173**.
+
+That brings up PostgreSQL, the API on `:8000`, and the UI on `:5173`, applies migrations, and loads
+a demo schedule — six staff and eleven shifts across three days, some left open — so there is
+something to look at immediately. Seeding only happens when the database is empty, so restarting
+never discards your own edits.
+
+The first run builds two images and takes a few minutes. Afterwards `docker compose up` is enough.
+
+### A five-minute tour
+
+The demo data is arranged so the interesting rules are reachable without setting anything up. Its
+three days start on the day you first run the stack, so the dates you see will not match the ones
+quoted here.
+
+1. **Fill an open shift.** On **Schedule**, find a row marked *Open* and pick someone from the
+   dropdown. Only staff holding that shift's role are listed — a cook is never offered for a server
+   shift.
+2. **Try to double-book.** Create a shift that overlaps one someone already works, then assign them
+   to it. The API refuses and names the clash: *"Devi Patel is already working 11:00–17:00 on
+   2026-08-10."*
+3. **Try an overnight shift.** Create one from 9:00 PM to 1:00 AM. Rejected — shifts cannot cross
+   midnight, which is a deliberate limitation described [below](#known-limitations-and-tradeoffs).
+4. **Submit a bad staff member.** On **Staff**, add someone with a blank name and a phone of
+   `12345`. Each message appears against the input it belongs to, straight from the API.
+5. **Delete someone who is working.** Removing a staff member with shifts is refused with a `409`
+   and an explanation, rather than quietly leaving shifts uncovered.
+
+To poke at the API directly, see the [endpoint table](#api) below — or browse it in a browser at
+<http://localhost:8000/api/>, where DRF renders it.
+
+### Troubleshooting
+
+| Symptom | Cause |
+| --- | --- |
+| Port 5173 or 8000 already in use | Something else is bound to it — stop it, or stop a previously running `docker compose` |
+| UI says "Could not reach the server" | The backend container is not up; check `docker compose ps` |
+| Edits to source do not appear | Restart the affected container; Vite's dependency cache can go stale after a dependency change |
+
 ## Stack
 
 - **Backend** — Python, Django, Django REST Framework, PostgreSQL, running in Docker
 - **Tests** — pytest + pytest-django
 - **Frontend** — React, TypeScript, Vite, Tailwind CSS
 
-## Running the backend
-
-Requires Docker.
-
-```bash
-docker compose up
-```
-
-This starts PostgreSQL, applies migrations, and serves the API at `http://localhost:8000`. Verify
-with:
-
-```bash
-curl http://localhost:8000/api/health/
-# {"status":"ok","database":"ok"}
-```
-
-Optionally load a small demo schedule — six staff and eleven shifts across three days, some left
-open:
-
-```bash
-docker compose exec backend python manage.py seed_demo
-```
-
-## Running the frontend
-
-Requires Node 20.19 or newer. In a second terminal, with the backend still running:
-
-```bash
-cd frontend
-nvm use        # reads .nvmrc → Node 22; skip if your default is already 20.19+
-npm install    # first run only
-npm run dev
-```
-
-The UI is served at **http://localhost:5173** and expects the backend at `http://localhost:8000`.
-It has two pages, `/schedule` and `/staff`, reachable from the nav bar.
-
-If the backend is not up, the page loads but shows "Could not reach the server. Is the backend
-running?" rather than failing silently.
-
-See [frontend/README.md](frontend/README.md) for configuration and design notes.
+Source is mounted into both containers, so editing a file reloads the running app.
 
 ## Running the tests
 
 ```bash
+<<<<<<< HEAD
+docker compose exec backend pytest    # 54 backend tests
+docker compose exec frontend npm test # 23 frontend tests
+=======
 docker compose exec backend pytest   # 58 backend tests
 cd frontend && npm test              # 29 frontend tests
+>>>>>>> main
 ```
 
 The backend's test database is created and torn down by pytest-django, so the stack must be running
 first.
+
+## Running the frontend outside Docker
+
+Optional — the container above is the supported path. If you would rather run Vite on the host, it
+needs Node 20.19 or newer:
+
+```bash
+cd frontend
+nvm use        # reads .nvmrc → Node 22; skip if your default is already 20.19+
+npm install
+npm run dev
+```
+
+Stop the `frontend` container first, or the two will fight over port 5173.
+
+The UI has two pages, `/schedule` and `/staff`, reachable from the nav bar. If the backend is not
+up, the page loads but shows "Could not reach the server. Is the backend running?" rather than
+failing silently.
+
+See [frontend/README.md](frontend/README.md) for configuration and design notes.
+
+## Useful commands
+
+```bash
+docker compose exec backend python manage.py seed_demo   # reset to the demo schedule
+docker compose down                                      # stop
+docker compose down -v                                   # stop and wipe the database
+docker compose build frontend                            # after changing package.json
+```
+
+`docker compose build frontend` is needed after a dependency change because `node_modules` lives in
+the image rather than the bind mount.
 
 ## API
 
