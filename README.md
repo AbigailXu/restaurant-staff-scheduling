@@ -7,7 +7,7 @@ building a shift schedule around them.
 
 - **Backend** — Python, Django, Django REST Framework, PostgreSQL, running in Docker
 - **Tests** — pytest + pytest-django
-- **Frontend** — React, TypeScript, Vite, Tailwind CSS *(not yet added)*
+- **Frontend** — React, TypeScript, Vite, Tailwind CSS
 
 ## Running the backend
 
@@ -32,13 +32,28 @@ open:
 docker compose exec backend python manage.py seed_demo
 ```
 
+## Running the frontend
+
+Requires Node 20.19+ (a `.nvmrc` pins 22).
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The UI is served at `http://localhost:5173` and expects the backend at `http://localhost:8000`. See
+[frontend/README.md](frontend/README.md) for configuration and design notes.
+
 ## Running the tests
 
 ```bash
-docker compose exec backend pytest
+docker compose exec backend pytest   # 54 backend tests
+cd frontend && npm test              # 19 frontend tests
 ```
 
-The test database is created and torn down by pytest-django, so the stack must be running first.
+The backend's test database is created and torn down by pytest-django, so the stack must be running
+first.
 
 ## API
 

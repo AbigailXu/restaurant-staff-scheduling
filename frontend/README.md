@@ -1,0 +1,75 @@
+# Frontend
+
+React + TypeScript + Vite, styled with Tailwind CSS. Talks to the scheduling API described in the
+[root README](../README.md).
+
+## Running
+
+Requires Node 20.19+ (a `.nvmrc` pins 22; `nvm use` picks it up). The backend needs to be running —
+see the root README.
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+The API base URL defaults to `http://localhost:8000`. To point elsewhere, copy `.env.example` to
+`.env` and set `VITE_API_BASE_URL`.
+
+```bash
+npm test           # vitest
+npm run build      # typecheck + production build
+npm run lint
+```
+
+## Structure
+
+```
+src/
+  api/          client.ts (fetch wrapper + ApiError), scheduling.ts (endpoints), types.ts
+  components/
+    shifts/     ShiftList, CreateShiftForm, AssignControl
+    staff/      StaffList, AddStaffForm
+    ui/         Field, Button, Alert, Panel, RoleBadge
+  hooks/        useResource — load a collection, reload after mutations
+  utils/        format.ts — date/time display, grouping
+```
+
+## Notes on the approach
+
+**The API owns validation; the UI renders what it says.** There is no parallel client-side rule set
+to drift out of sync. `ApiError` preserves DRF's per-field messages, and `Field` renders each one
+against its input via `aria-describedby`, so errors are announced rather than merely visible. The
+server's messages are more specific than anything the client could reconstruct — it knows that
+*Devi Patel is already working 11:00–17:00*, and the browser does not.
+
+**The staff picker only offers eligible people.** `AssignControl` filters the roster down to staff
+holding the shift's required role, so a mismatched assignment cannot be constructed. The API
+enforces the same rule and would reject one anyway; filtering makes the invalid choice unreachable
+instead of merely refused. When nobody qualifies, the picker is replaced by "No cooks on the roster
+yet — add one to fill this shift" rather than an empty dropdown.
+
+The roster is filtered client-side from the list already loaded, rather than by requesting
+`/api/staff/?role=` per shift. At one restaurant's scale that avoids a request per open shift for
+data the page already has.
+
+**Mutations reload rather than patching local state.** The server applies rules the client does not
+model — whether an assignment is allowed depends on the whole schedule — so re-reading after a
+change is the honest way to stay in sync.
+
+**Times are treated as strings, never `Date`s.** A shift is wall-clock time at the restaurant;
+parsing `"17:00:00"` into a `Date` would drag the browser's timezone into a value that has none.
+Dates are formatted through `Date.UTC` for the same reason, so the day cannot shift west of the
+meridian.
+
+## Known limitations
+
+- **No edit for staff or shifts.** Both can be created and deleted; changing one means deleting and
+  re-adding. The API supports `PATCH`, so this is a UI gap rather than a missing capability.
+- **No filtering or date-range controls.** The whole schedule renders at once, grouped by day. The
+  API supports `?date=`, `?role=`, and `?assigned=`, which is what a week picker would use.
+- **Removing a staff member is not confirmed.** It fails safely — the API returns 409 if they hold
+  shifts, and that message is shown — but an accidental click on someone with no shifts deletes
+  them outright.
+- **Errors clear only on the next attempt**, so a stale message stays visible until the form is
+  resubmitted.
