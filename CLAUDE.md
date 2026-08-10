@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Product
+
+A restaurant staff scheduling system. The user is a restaurant manager who needs to keep a roster of staff and build a shift schedule around them.
+
+Core domain, in order of dependency:
+
+- **Staff member** — name, role, and contact info (phone number). Role is a fixed set: server, cook, manager.
+- **Shift** — day, start time, end time, and the role required to work it.
+- **Assignment** — a shift is assigned to a staff member. A shift may exist unassigned (open shift); assignment is a separate action from creation.
+
+**Role mismatch is rejected.** A shift's required role and a staff member's role use the same vocabulary, and a staff member may only be assigned to a shift matching their own role — assigning a cook to a server shift is invalid.
+
+This is enforced in two places, and both are required:
+
+- **API** — rejects the assignment with a field-level validation error. This is the source of truth and must hold regardless of what the client sends.
+- **UI** — the staff picker on the assign flow only lists staff whose role matches the shift's required role, so a manager cannot construct the invalid state in the first place.
+
+The filtered dropdown means the API error should be unreachable through normal use; it exists as a backstop, not as a path the UI is expected to hit. Test it at the API level anyway.
+
+The UI is a single responsive web page (must work at mobile and desktop widths) covering: list all staff, add a staff member, create a shift, and assign a shift to a staff member.
+
+## Stack
+
+**Backend** — Python, Django (Django REST Framework for the API), PostgreSQL. Tests with pytest + pytest-django. Backend and database run in Docker and must come up with a single `docker compose up`.
+
+**Frontend** — React + TypeScript, built with Vite, styled with Tailwind CSS. Must start with an install + dev-server command; no manual setup steps beyond that.
+
+The frontend talks to the backend over a REST API; the API base URL is configuration, not a hardcoded string.
+
+## Layout
+
+Two independent projects in one repo — `backend/` and `frontend/` — each with its own dependency manifest and tooling. Do not introduce a shared root-level build system or package manager that spans both.
+
+## Conventions
+
+- **Validation lives in the backend and is mirrored, not replaced, in the UI.** Client-side checks are for fast feedback; the API is the source of truth and must reject bad input on its own. Return field-level errors the frontend can render next to the offending input, and surface API errors in the UI rather than swallowing them.
+- **Time and dates**: store and transmit unambiguously; be explicit about timezone handling rather than leaving it to defaults. Shifts that end before they start, or zero-length shifts, are invalid input.
+- **Typing**: TypeScript with `strict` on, and no `any` to get past a type error. Types describing API payloads should live in one place and be shared across components, not redeclared per file.
+- **Tests**: pytest for the backend, covering both the happy path and the validation/error paths for each endpoint — the error cases are as much the deliverable as the successes. Test behaviour through the API where practical rather than asserting on internals.
+- **Comments and docstrings** explain *why* a decision was made — a validation rule, a modelling tradeoff. Do not narrate what the code plainly does.
+- **Commits**: small and scoped, with messages that describe the change and its reasoning. Commit history is part of what this repo communicates.
+- Record assumptions and known tradeoffs in `README.md` as you make them, rather than reconstructing them at the end. `README.md` also owns setup instructions for both halves of the stack.
+
+## Scope
+
+Deliberately out of scope: authentication, multi-location or multi-tenant support, recurring shift templates, real-time updates, and performance or query optimization. Prefer a clear, well-tested implementation of the core flows over breadth. If you find yourself building something not listed under Product, stop and confirm first.
