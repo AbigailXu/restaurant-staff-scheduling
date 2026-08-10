@@ -34,7 +34,7 @@ src/
   pages/        SchedulePage (/schedule), StaffPage (/staff)
   components/
     NavBar      the two top-level links
-    shifts/     ShiftList, CreateShiftForm, AssignControl
+    shifts/     ShiftList, ShiftRow, CreateShiftForm, AssignControl
     staff/      StaffList, AddStaffForm
     ui/         Field, Button, Alert, Panel, RoleBadge
   hooks/        useResource — load a collection, reload after mutations
@@ -69,6 +69,12 @@ The roster is filtered client-side from the list already loaded, rather than by 
 `/api/staff/?role=` per shift. At one restaurant's scale that avoids a request per open shift for
 data the page already has.
 
+**Destructive actions confirm in place.** Deleting a shift takes two clicks — the row swaps to a
+prompt that names the assignee who would stop being scheduled. Inline rather than `window.confirm`
+or a modal: it keeps the shift being deleted visible next to the question, and it is testable
+without stubbing a browser dialog. The trigger is an icon so a per-row button does not push longer
+rows onto a second line.
+
 **Mutations reload rather than patching local state.** The server applies rules the client does not
 model — whether an assignment is allowed depends on the whole schedule — so re-reading after a
 change is the honest way to stay in sync.
@@ -84,9 +90,11 @@ meridian.
   re-adding. The API supports `PATCH`, so this is a UI gap rather than a missing capability.
 - **No filtering or date-range controls.** The whole schedule renders at once, grouped by day. The
   API supports `?date=`, `?role=`, and `?assigned=`, which is what a week picker would use.
-- **Removing a staff member is not confirmed.** It fails safely — the API returns 409 if they hold
-  shifts, and that message is shown — but an accidental click on someone with no shifts deletes
-  them outright.
+- **Removing a staff member is not confirmed, but deleting a shift is.** The inconsistency is
+  unintentional and staff should get the same two-step treatment. Staff removal at least fails safe
+  — the API returns 409 if they hold shifts — but an accidental click on someone with no shifts
+  deletes them outright.
+- **Neither delete can be undone.** No soft delete, no undo window.
 - **Errors clear only on the next attempt**, so a stale message stays visible until the form is
   resubmitted.
 - **Deep links need a server-side fallback in production.** `npm run dev` serves `index.html` for

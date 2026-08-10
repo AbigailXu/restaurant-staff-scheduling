@@ -1,7 +1,6 @@
 import type { Shift, StaffMember } from '../../api/types'
-import { formatDate, formatTimeRange, groupByDate } from '../../utils/format'
-import { RoleBadge } from '../ui/RoleBadge'
-import { AssignControl } from './AssignControl'
+import { formatDate, groupByDate } from '../../utils/format'
+import { ShiftRow } from './ShiftRow'
 
 interface ShiftListProps {
   shifts: Shift[]
@@ -24,22 +23,7 @@ export function ShiftList({ shifts, staff, onChanged }: ShiftListProps) {
 
           <ul className="flex flex-col gap-2">
             {shiftsOnDate.map((shift) => (
-              <li
-                key={shift.id}
-                className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-slate-900">
-                    {formatTimeRange(shift.start_time, shift.end_time)}
-                  </span>
-                  <RoleBadge role={shift.required_role} />
-                  {!shift.assigned_staff && (
-                    <span className="text-xs font-medium text-amber-700">Open</span>
-                  )}
-                </div>
-
-                <AssignControl shift={shift} staff={staff} onChanged={onChanged} />
-              </li>
+              <ShiftRow key={shift.id} shift={shift} staff={staff} onChanged={onChanged} />
             ))}
           </ul>
         </section>

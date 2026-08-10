@@ -54,8 +54,8 @@ See [frontend/README.md](frontend/README.md) for configuration and design notes.
 ## Running the tests
 
 ```bash
-docker compose exec backend pytest   # 54 backend tests
-cd frontend && npm test              # 19 frontend tests
+docker compose exec backend pytest   # 58 backend tests
+cd frontend && npm test              # 29 frontend tests
 ```
 
 The backend's test database is created and torn down by pytest-django, so the stack must be running
@@ -73,6 +73,7 @@ first.
 | GET    | `/api/shifts/`                | List shifts; `?date=`, `?role=`, `?assigned=true\|false`  |
 | POST   | `/api/shifts/`                | Create a shift (always open — assignment is separate)     |
 | PATCH  | `/api/shifts/{id}/`           | Edit a shift                                              |
+| DELETE | `/api/shifts/{id}/`           | Cancel a shift, filled or not                             |
 | POST   | `/api/shifts/{id}/assign/`    | Assign a staff member — body `{"staff_id": 1}`            |
 | POST   | `/api/shifts/{id}/unassign/`  | Return the shift to the open pool                         |
 
@@ -113,8 +114,11 @@ are cross-row, so they are serializer-only.
 because a 5pm shift is 5pm at the restaurant regardless of DST. Modelling these as timezone-aware
 datetimes would be more general and, for this domain, mostly a source of off-by-one-hour bugs.
 
-**Deleting staff is protected.** The shift FK uses `on_delete=PROTECT`, so removing someone who is
-still on the schedule returns `409` rather than silently leaving shifts uncovered.
+**Deleting staff is protected; deleting a shift is not.** The shift FK uses `on_delete=PROTECT`, so
+removing someone still on the schedule returns `409` rather than silently leaving shifts uncovered.
+Deleting a *shift* is allowed even when filled — that is the manager saying the shift is not
+happening, which is a normal thing to do, and it leaves no hole behind. The UI asks for confirmation
+and names the assignee who would stop being scheduled.
 
 ## Assumptions
 
@@ -140,4 +144,5 @@ still on the schedule returns `409` rather than silently leaving shifts uncovere
   the assignee, the edit is rejected and the manager must unassign first. Silently unassigning
   someone as a side effect of a time change seemed the worse surprise, but a UI that offered to do
   it in one step would be friendlier than an error.
-- **Deleting a shift is allowed unconditionally**, including a filled one.
+- **Deleting a shift cannot be undone.** The UI asks for confirmation and names the assignee, but
+  there is no restore. A soft delete, or an undo window, would be the safer design.
