@@ -11,7 +11,11 @@ from scheduling.models import Role, Shift, StaffMember
 SHIFT_DATE = datetime.date(2026, 3, 14)
 
 
-def make_staff(name: str = "Sam Server", role: str = Role.SERVER, phone: str = "306-555-0142"):
+def make_staff(
+    name: str = "Sam Server",
+    role: str = Role.SERVER,
+    phone: str = "306-555-0142",
+) -> StaffMember:
     return StaffMember.objects.create(name=name, role=role, phone=phone)
 
 
@@ -31,7 +35,7 @@ def make_shift(
     end_time: str = "22:00",
     required_role: str = Role.SERVER,
     assigned_staff: StaffMember | None = None,
-):
+) -> Shift:
     return Shift.objects.create(
         date=date,
         start_time=_time(start_time),

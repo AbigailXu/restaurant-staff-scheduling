@@ -73,3 +73,16 @@ def test_requires_all_fields(api_client):
 
     assert response.status_code == 400
     assert set(response.json()) == {"name", "role", "phone"}
+
+
+@pytest.mark.parametrize("method", ["put", "patch"])
+def test_does_not_allow_staff_updates(api_client, method):
+    staff = make_staff()
+
+    response = getattr(api_client, method)(
+        reverse("staff-detail", args=[staff.pk]),
+        {"name": "Changed"},
+        format="json",
+    )
+
+    assert response.status_code == 405

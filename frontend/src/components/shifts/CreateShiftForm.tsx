@@ -1,8 +1,7 @@
-import { useState } from 'react'
-
-import { ApiError } from '../../api/client'
 import { shiftsApi } from '../../api/scheduling'
 import { ROLES, ROLE_LABELS, type NewShift, type Role } from '../../api/types'
+import { useFormState } from '../../hooks/useFormState'
+import { asApiError, useMutation } from '../../hooks/useMutation'
 import { todayAsInputValue } from '../../utils/format'
 import { Alert } from '../ui/Alert'
 import { Button } from '../ui/Button'
@@ -17,29 +16,17 @@ interface CreateShiftFormProps {
 }
 
 export function CreateShiftForm({ onCreated }: CreateShiftFormProps) {
-  const [form, setForm] = useState<NewShift>(emptyForm)
-  const [error, setError] = useState<ApiError | null>(null)
-  const [isSaving, setIsSaving] = useState(false)
-
-  function update<K extends keyof NewShift>(field: K, value: NewShift[K]) {
-    setForm((current) => ({ ...current, [field]: value }))
-  }
+  const { form, reset, update } = useFormState(emptyForm)
+  const { error, isPending, run } = useMutation(asApiError)
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault()
-    setIsSaving(true)
-    setError(null)
-
-    try {
+    await run(async () => {
       // A new shift is always open; filling it is a separate step.
       await shiftsApi.create(form)
       await onCreated()
-      setForm(emptyForm())
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught : new ApiError(0, {}, 'Something went wrong.'))
-    } finally {
-      setIsSaving(false)
-    }
+      reset()
+    })
   }
 
   return (
@@ -105,8 +92,8 @@ export function CreateShiftForm({ onCreated }: CreateShiftFormProps) {
         Shifts cannot run past midnight — the end time must be later than the start time.
       </p>
 
-      <Button type="submit" disabled={isSaving} className="self-start">
-        {isSaving ? 'Creating…' : 'Create shift'}
+      <Button type="submit" disabled={isPending} className="self-start">
+        {isPending ? 'Creating…' : 'Create shift'}
       </Button>
     </form>
   )

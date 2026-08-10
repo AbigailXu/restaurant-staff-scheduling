@@ -1,6 +1,8 @@
-from django.db import connection
+from django.db import connection, transaction
 from django.db.models import ProtectedError
-from rest_framework import status, viewsets
+from django.db.models.query import QuerySet
+from django.shortcuts import get_object_or_404
+from rest_framework import mixins, status, viewsets
 from rest_framework.decorators import action, api_view
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -36,8 +38,14 @@ def parse_role(value: str) -> str:
     return value
 
 
-class StaffMemberViewSet(viewsets.ModelViewSet):
-    """CRUD for staff members, filterable by role.
+class StaffMemberViewSet(
+    mixins.CreateModelMixin,
+    mixins.ListModelMixin,
+    mixins.RetrieveModelMixin,
+    mixins.DestroyModelMixin,
+    viewsets.GenericViewSet,
+):
+    """Create, read, and remove staff members, filterable by role.
 
     The `?role=` filter is what backs the assignment dropdown in the UI, which
     only offers staff eligible for the shift being assigned.
@@ -46,7 +54,7 @@ class StaffMemberViewSet(viewsets.ModelViewSet):
     queryset = StaffMember.objects.all()
     serializer_class = StaffMemberSerializer
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[StaffMember]:
         queryset = super().get_queryset()
         role = self.request.query_params.get("role")
 
@@ -79,7 +87,7 @@ class ShiftViewSet(viewsets.ModelViewSet):
     queryset = Shift.objects.select_related("assigned_staff")
     serializer_class = ShiftSerializer
 
-    def get_queryset(self):
+    def get_queryset(self) -> QuerySet[Shift]:
         queryset = super().get_queryset()
         params = self.request.query_params
 
@@ -98,6 +106,7 @@ class ShiftViewSet(viewsets.ModelViewSet):
         return queryset
 
     @action(detail=True, methods=["post"])
+    @transaction.atomic
     def assign(self, request, pk=None):
         """Assign a staff member to this shift.
 
@@ -106,7 +115,14 @@ class ShiftViewSet(viewsets.ModelViewSet):
         eligibility rules one obvious home. Assigning an already-filled shift
         replaces the assignee.
         """
-        shift = self.get_object()
+        # Lock both sides of the assignment. The staff lock serializes competing
+        # requests for the same person, so overlap validation and saving happen
+        # as one operation rather than allowing both requests to pass the check.
+        shift = get_object_or_404(
+            self.get_queryset().select_for_update(of=("self",)),
+            pk=pk,
+        )
+        self.check_object_permissions(request, shift)
         serializer = ShiftAssignmentSerializer(data=request.data, shift=shift)
         serializer.is_valid(raise_exception=True)
 

@@ -1,8 +1,8 @@
 import { useState } from 'react'
 
-import { ApiError } from '../../api/client'
 import { shiftsApi } from '../../api/scheduling'
 import type { Shift, StaffMember } from '../../api/types'
+import { asErrorMessage, useMutation } from '../../hooks/useMutation'
 import { formatTimeRange } from '../../utils/format'
 import { Button } from '../ui/Button'
 import { TrashIcon } from '../ui/icons'
@@ -17,28 +17,21 @@ interface ShiftRowProps {
 
 export function ShiftRow({ shift, staff, onChanged }: ShiftRowProps) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
-  const [isDeleting, setIsDeleting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const { error, isPending, run } = useMutation(asErrorMessage)
 
   const timeRange = formatTimeRange(shift.start_time, shift.end_time)
 
   async function handleDelete() {
-    setIsDeleting(true)
-    setError(null)
-
-    try {
+    await run(async () => {
       await shiftsApi.remove(shift.id)
       await onChanged()
       // No need to reset the confirming state — the reload removes this row.
-    } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Something went wrong.')
-      setIsDeleting(false)
-    }
+    })
   }
 
   return (
-    <li className="flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-2">
+    <li className="relative flex flex-col gap-2 rounded-lg border border-slate-200 p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-wrap items-center gap-2 pr-8 sm:flex-nowrap sm:pr-0">
         {/* A time range split across two lines is hard to read at a glance. */}
         <span className="font-medium whitespace-nowrap text-slate-900">{timeRange}</span>
         <RoleBadge role={shift.required_role} />
@@ -57,13 +50,13 @@ export function ShiftRow({ shift, staff, onChanged }: ShiftRowProps) {
           </p>
 
           <div className="flex gap-2">
-            <Button variant="danger" onClick={handleDelete} disabled={isDeleting}>
-              {isDeleting ? 'Deleting…' : 'Delete shift'}
+            <Button variant="danger" onClick={handleDelete} disabled={isPending}>
+              {isPending ? 'Deleting…' : 'Delete shift'}
             </Button>
             <Button
               variant="secondary"
               onClick={() => setIsConfirmingDelete(false)}
-              disabled={isDeleting}
+              disabled={isPending}
             >
               Cancel
             </Button>
@@ -76,7 +69,7 @@ export function ShiftRow({ shift, staff, onChanged }: ShiftRowProps) {
           )}
         </div>
       ) : (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
           <AssignControl shift={shift} staff={staff} onChanged={onChanged} />
 
           {/* An icon rather than a text button: a per-row "Delete" pushed the
@@ -87,7 +80,7 @@ export function ShiftRow({ shift, staff, onChanged }: ShiftRowProps) {
             onClick={() => setIsConfirmingDelete(true)}
             aria-label={`Delete ${timeRange} shift`}
             title="Delete shift"
-            className="rounded-md p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500"
+            className="absolute top-2 right-2 rounded-md p-2 text-slate-400 transition-colors hover:bg-red-50 hover:text-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 sm:static"
           >
             <TrashIcon />
           </button>
